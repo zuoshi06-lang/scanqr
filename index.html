@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>扫码识别</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#0f0f0f;color:#e8e8e8;height:100%;overflow:hidden;-webkit-tap-highlight-color:transparent}
+.hidden{display:none!important}
+.top-bar{position:fixed;top:0;left:0;right:0;z-index:100;background:rgba(15,15,15,0.95);padding:env(safe-area-inset-top) 0 0}
+.top-bar h1{font-size:18px;text-align:center;padding:12px 0 8px;font-weight:600}
+.tab-nav{display:flex;border-bottom:1px solid #2a2a2a}
+.tab-btn{flex:1;padding:10px;background:none;border:none;color:#888;font-size:14px;cursor:pointer;position:relative}
+.tab-btn.active{color:#4fc3f7}
+.tab-btn.active::after{content:'';position:absolute;bottom:0;left:20%;right:20%;height:2px;background:#4fc3f7}
+.page{display:none;position:fixed;top:0;left:0;right:0;bottom:0;padding-top:90px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.page.active{display:flex;flex-direction:column}
+/* 首页 */
+.home{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:20px}
+.big-btn{width:80%;max-width:300px;padding:20px;border-radius:16px;background:#1a1a1a;border:1px solid #333;color:#fff;font-size:18px;cursor:pointer;display:flex;align-items:center;gap:12px;justify-content:center}
+.big-btn:active{background:#222}
+.big-btn .ic{font-size:28px}
+/* 工作区 */
+.work{flex:1;display:flex;flex-direction:column;padding:12px;gap:10px;overflow-y:auto}
+.back-btn{padding:8px 14px;border-radius:8px;background:none;border:1px solid #444;color:#888;font-size:13px;cursor:pointer;align-self:flex-start}
+.photo-box{border-radius:12px;overflow:hidden;background:#111;flex-shrink:0;position:relative;touch-action:none;height:45vh}
+.photo-box canvas{position:absolute;top:0;left:0}
+.crop-bar{display:flex;gap:8px;align-items:center;flex-shrink:0}
+.crop-btn{flex:1;padding:12px;border-radius:10px;font-size:14px;cursor:pointer;border:none;text-align:center}
+.crop-btn.re{background:#2a2a2a;border:1px solid #444;color:#ccc}
+.crop-btn.re:active{background:#333}
+.crop-btn.go{background:#4fc3f7;color:#000;font-weight:600}
+.crop-btn.go:active{background:#039be5}
+.crop-btn.go.disabled{background:#333;color:#666;cursor:default}
+.crop-hint{text-align:center;font-size:13px;color:#666;flex-shrink:0}
+.num-list{display:flex;flex-direction:column;gap:6px;max-height:160px;overflow-y:auto;flex-shrink:0}
+.num-item{display:flex;align-items:center;justify-content:space-between;background:#222;border:1px solid #333;border-radius:10px;padding:10px 14px;cursor:pointer}
+.num-item.sel{border-color:#4fc3f7;background:#1a2a3a}
+.num-item .nt{font-size:20px;font-family:'Courier New',monospace;color:#fff}
+.num-item .nl{font-size:11px;color:#666;margin-left:8px}
+.num-item .ck{color:#4fc3f7;font-size:18px;margin-left:8px;opacity:0}
+.num-item.sel .ck{opacity:1}
+.manual{display:flex;gap:8px;align-items:center;flex-shrink:0}
+.manual input{flex:1;background:#222;border:1px solid #333;border-radius:10px;padding:12px;color:#fff;font-size:18px;font-family:'Courier New',monospace}
+.manual input:focus{outline:none;border-color:#4fc3f7}
+.gen-btn{padding:12px 18px;border-radius:10px;background:#1565c0;border:none;color:#fff;font-size:15px;cursor:pointer;white-space:nowrap}
+.gen-btn:active{background:#0d47a1}
+.bar-area{background:#fff;border-radius:12px;padding:16px;text-align:center;flex-shrink:0}
+.bar-area svg{max-width:100%;height:auto}
+.arow{display:flex;gap:8px;flex-shrink:0}
+.abtn{flex:1;padding:12px;border-radius:10px;background:#2a2a2a;border:1px solid #333;color:#ddd;font-size:14px;cursor:pointer;text-align:center}
+.abtn:active{background:#333}
+.abtn.pri{background:#1565c0;border-color:#1976d2;color:#fff}
+/* 记录 */
+.rtb{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;color:#888;font-size:13px}
+.rlist{flex:1;padding:0 12px 80px;display:flex;flex-direction:column;gap:10px}
+.empty{text-align:center;padding:60px 20px;color:#555}
+.empty p{font-size:16px}
+.empty .sub{font-size:13px;margin-top:8px}
+.rc{display:flex;gap:12px;background:#1a1a1a;border-radius:12px;padding:12px;cursor:pointer}
+.rc:active{background:#222}
+.rc img{width:72px;height:72px;object-fit:cover;border-radius:8px;flex-shrink:0}
+.ri{flex:1;display:flex;flex-direction:column;justify-content:center;min-width:0}
+.rn{font-size:18px;font-family:'Courier New',monospace;color:#4fc3f7;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rt{font-size:12px;color:#666;margin-top:4px}
+.rq{width:56px;height:40px;flex-shrink:0;align-self:center}
+.sbtn{padding:8px 12px;border-radius:8px;background:#2a2a2a;border:1px solid #444;color:#ccc;font-size:12px;cursor:pointer}
+.sbtn.danger{color:#ef5350;border-color:#552020}
+/* 弹窗 */
+.modal{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,0.7);display:flex;align-items:flex-end;justify-content:center}
+.mc{width:100%;max-height:90vh;background:#1a1a1a;border-radius:20px 20px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain}
+.mh{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.mh h3{font-size:16px;color:#4fc3f7}
+.cb{width:32px;height:32px;border-radius:50%;background:#2a2a2a;border:none;color:#999;font-size:16px;cursor:pointer}
+.mb{position:relative;touch-action:none}
+.mb img{width:100%;border-radius:12px;margin-bottom:12px;max-height:50vh;object-fit:contain;background:#111;display:block;transform-origin:0 0;transition:none}
+.di{margin-bottom:16px}
+.di p{font-size:14px;color:#aaa;margin-bottom:6px}
+.di span{color:#fff}
+.mb svg{display:block;margin:0 auto 16px;background:#fff;border-radius:8px;max-width:280px;height:auto}
+.da{display:flex;gap:8px}
+/* Loading */
+.lo{position:fixed;inset:0;z-index:400;background:rgba(0,0,0,0.75);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}
+.sp{width:40px;height:40px;border:3px solid #333;border-top-color:#4fc3f7;border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.lo p{font-size:14px;color:#aaa}
+.toast{position:fixed;bottom:120px;left:50%;transform:translateX(-50%);background:#333;color:#fff;padding:10px 20px;border-radius:20px;font-size:14px;z-index:500;pointer-events:none;white-space:nowrap;opacity:0;transition:opacity .3s}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+
+<header class="top-bar">
+  <h1 id="pageTitle">📷 扫码识别</h1>
+  <nav class="tab-nav">
+    <button class="tab-btn active" data-tab="scan">拍照识别</button>
+    <button class="tab-btn" data-tab="records">历史记录</button>
+  </nav>
+</header>
+
+<main id="pageScan" class="page active">
+  <div id="homeView" class="home">
+    <button id="btnCamera" class="big-btn"><span class="ic">📷</span>拍照识别</button>
+    <button id="btnGallery" class="big-btn"><span class="ic">🖼️</span>从相册选择</button>
+    <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden">
+    <input type="file" id="fileInput" accept="image/*" class="hidden">
+  </div>
+
+  <div id="workView" class="work hidden">
+    <button id="btnBack" class="back-btn">← 返回</button>
+    <div class="photo-box" id="photoBox">
+      <canvas id="photoCanvas"></canvas>
+    </div>
+    <div class="crop-bar">
+      <button id="btnRecrop" class="crop-btn re hidden">🔄 重新框选</button>
+      <button id="btnStartCrop" class="crop-btn go disabled">✂️ 开始框选</button>
+    </div>
+    <div id="cropHint" class="crop-hint">👆 双指放大缩小，单指移动图片</div>
+    <div id="numList" class="num-list"></div>
+    <div class="manual">
+      <input type="text" id="numInput" placeholder="或手动输入数字..." inputmode="numeric">
+      <button id="btnGen" class="gen-btn">生成条形码</button>
+    </div>
+    <div id="barArea" class="bar-area hidden">
+      <svg id="barSvg" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
+    <div id="arow" class="arow hidden">
+      <button id="btnUrl" class="abtn">🔗 在线查看</button>
+      <button id="btnSave" class="abtn pri">💾 保存记录</button>
+    </div>
+  </div>
+</main>
+
+<main id="pageRecords" class="page">
+  <div class="rtb">
+    <span id="recCount">共 0 条</span>
+    <button id="btnClear" class="sbtn danger">清空全部</button>
+  </div>
+  <div id="recList" class="rlist">
+    <div class="empty"><p>📭 暂无记录</p><p class="sub">拍照后保存即可在此查看</p></div>
+  </div>
+</main>
+
+<div id="modal" class="modal hidden">
+  <div class="mc">
+    <div class="mh"><h3>记录详情</h3><button id="mClose" class="cb">✕</button></div>
+    <div class="mb">
+      <img id="mImg" src="">
+      <div class="di">
+        <p><strong>数字：</strong><span id="mNum"></span></p>
+        <p><strong>时间：</strong><span id="mTime"></span></p>
+      </div>
+      <svg id="mBar" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div class="da">
+        <button id="mCopy" class="abtn">📋 复制</button>
+        <button id="mUrl" class="abtn">🔗 在线</button>
+        <button id="mDel" class="abtn" style="color:#ef5350">🗑️ 删除</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="loading" class="lo hidden"><div class="sp"></div><p id="loadText">处理中...</p></div>
+<div id="toast" class="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script>
+(function(){
+'use strict';
+const $=s=>document.querySelector(s);
+let db=null,curPhoto='',curNum='';
+let imgW=0,imgH=0,baseScale=1;
+let zoom=1,panX=0,panY=0;
+let mode='browse'; // browse | crop
+let cropRect=null;
+let prevDist=0,prevX=0,prevY=0,isDown=false;
+
+/* DB */
+function initDB(){return new Promise((ok,no)=>{const r=indexedDB.open('ScanQR',1);r.onupgradeneeded=e=>{const d=e.target.result;if(!d.objectStoreNames.contains('records')){d.createObjectStore('records',{keyPath:'id',autoIncrement:true}).createIndex('time','time',{unique:false})}};r.onsuccess=e=>{db=e.target.result;ok()};r.onerror=no})}
+
+/* 水印 */
+function watermark(url){
+  return new Promise((ok,no)=>{
+    const img=new Image();
+    img.onerror=()=>no('水印失败');
+    img.onload=()=>{
+      try{
+        const c=document.createElement('canvas');c.width=img.width;c.height=img.height;
+        const x=c.getContext('2d');x.drawImage(img,0,0);
+        const n=new Date(),ts=`${n.getFullYear()}-${P(n.getMonth()+1)}-${P(n.getDate())} ${P(n.getHours())}:${P(n.getMinutes())}:${P(n.getSeconds())}`;
+        const fs=Math.max(14,Math.floor(img.width/25)),p=fs*.7;
+        x.font=`bold ${fs}px "Courier New",monospace`;
+        const tw=x.measureText(ts).width,tx=img.width-tw-p*2,ty=img.height-fs*1.3-p*2;
+        x.fillStyle='rgba(0,0,0,0.55)';
+        x.beginPath();x.moveTo(tx+6,ty);x.lineTo(tx+tw+p*2-6,ty);x.quadraticCurveTo(tx+tw+p*2,ty,tx+tw+p*2,ty+6);
+        x.lineTo(tx+tw+p*2,ty+fs*1.3+p*2-6);x.quadraticCurveTo(tx+tw+p*2,ty+fs*1.3+p*2,tx+tw+p*2-6,ty+fs*1.3+p*2);
+        x.lineTo(tx+6,ty+fs*1.3+p*2);x.quadraticCurveTo(tx,ty+fs*1.3+p*2,tx,ty+fs*1.3+p*2-6);
+        x.lineTo(tx,ty+6);x.quadraticCurveTo(tx,ty,tx+6,ty);x.closePath();x.fill();
+        x.fillStyle='rgba(255,255,255,0.9)';x.fillText(ts,tx+p,ty+p+fs);
+        ok(c.toDataURL('image/jpeg',0.85));
+      }catch(e){no(e)}
+    };
+    img.src=url;
+  });
+}
+function P(n){return String(n).padStart(2,'0')}
+function fmt(d){return`${d.getFullYear()}-${P(d.getMonth()+1)}-${P(d.getDate())} ${P(d.getHours())}:${P(d.getMinutes())}:${P(d.getSeconds())}`}
+
+/* 压缩 */
+function compress(url){
+  return new Promise(ok=>{
+    const img=new Image();
+    img.onload=()=>{
+      const maxW=800;
+      if(img.width<=maxW){ok({dataUrl:url,w:img.width,h:img.height});return}
+      const r=img.width/img.height,w=maxW,h=Math.round(w/r);
+      const c=document.createElement('canvas');c.width=w;c.height=h;
+      c.getContext('2d').drawImage(img,0,0,w,h);
+      ok({dataUrl:c.toDataURL('image/jpeg',0.8),w,h});
+    };
+    img.src=url;
+  });
+}
+
+/* 条形码 */
+function genBar(text,svg){
+  if(!text||typeof JsBarcode==='undefined')return;
+  try{JsBarcode(svg,text,{format:'CODE128',width:2,height:80,displayValue:true,fontSize:18,margin:10,lineColor:'#000',background:'#fff'})}catch(e){}
+}
+
+/* OCR */
+async function doOCR(imgUrl){
+  showLoad('正在加载识别引擎（首次约10-20秒）...');
+  try{
+    const worker=await Tesseract.createWorker('eng',1,{
+      logger:m=>{
+        if(m.status==='loading language traineddata')setLoad('正在下载语言包...');
+        else if(m.status==='recognizing text')setLoad(`正在识别... ${Math.round(m.progress*100)}%`);
+      }
+    });
+    await worker.setParameters({tessedit_char_whitelist:'0123456789'});
+    const {data}=await worker.recognize(imgUrl);
+    await worker.terminate();hideLoad();
+    const nums=[],seen=new Set();
+    data.text.split('\n').forEach(l=>{(l.match(/\d{3,}/g)||[]).forEach(m=>{if(!seen.has(m)){seen.add(m);nums.push(m)}})});
+    return nums;
+  }catch(e){hideLoad();console.error(e);return[]}
+}
+
+/* ====== Canvas 缩放平移 ====== */
+let imgObj=null;
+
+function drawCanvas(){
+  const canvas=$('#photoCanvas');
+  const ctx=canvas.getContext('2d');
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  const dw=imgW*baseScale*zoom,dh=imgH*baseScale*zoom;
+  ctx.drawImage(imgObj,panX,panY,dw,dh);
+  // 画裁剪框
+  if(cropRect){
+    const sx=cropRect.x*baseScale*zoom+panX;
+    const sy=cropRect.y*baseScale*zoom+panY;
+    const sw=cropRect.w*baseScale*zoom;
+    const sh=cropRect.h*baseScale*zoom;
+    ctx.fillStyle='rgba(0,0,0,0.4)';ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.save();ctx.beginPath();ctx.rect(sx,sy,sw,sh);ctx.clip();
+    ctx.drawImage(imgObj,panX,panY,dw,dh);
+    ctx.restore();
+    ctx.strokeStyle='#4fc3f7';ctx.lineWidth=3;ctx.strokeRect(sx,sy,sw,sh);
+  }
+}
+
+function initCanvas(dataUrl,w,h){
+  const box=$('#photoBox');
+  const canvas=$('#photoCanvas');
+  const bw=box.clientWidth,bh=box.clientHeight;
+  canvas.width=bw;canvas.height=bh;
+  imgW=w;imgH=h;
+  baseScale=Math.min(bw/w,bh/h);
+  zoom=1;panX=(bw-w*baseScale)/2;panY=(bh-h*baseScale)/2;
+  cropRect=null;mode='browse';
+  imgObj=new Image();
+  imgObj.onload=()=>drawCanvas();
+  imgObj.src=dataUrl;
+}
+
+/* 触摸：浏览模式（缩放平移） */
+function dist(a,b){return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)}
+function mid(a,b){return{x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2}}
+
+function onTouchStart_browse(e){
+  if(e.touches.length===2){
+    e.preventDefault();prevDist=dist(e.touches[0],e.touches[1]);
+  }else if(e.touches.length===1){
+    e.preventDefault();isDown=true;
+    prevX=e.touches[0].clientX;prevY=e.touches[0].clientY;
+  }
+}
+function onTouchMove_browse(e){
+  const canvas=$('#photoCanvas');
+  if(e.touches.length===2){
+    e.preventDefault();
+    const d=dist(e.touches[0],e.touches[1]);
+    const m=mid(e.touches[0],e.touches[1]);
+    const rect=canvas.getBoundingClientRect();
+    const cx=m.x-rect.left,cy=m.y-rect.top;
+    const r=d/prevDist;
+    const nz=Math.max(0.5,Math.min(10,zoom*r));
+    panX=cx-(cx-panX)*(nz/zoom);
+    panY=cy-(cy-panY)*(nz/zoom);
+    zoom=nz;prevDist=d;
+    drawCanvas();
+  }else if(e.touches.length===1&&isDown){
+    e.preventDefault();
+    const dx=e.touches[0].clientX-prevX,dy=e.touches[0].clientY-prevY;
+    panX+=dx;panY+=dy;
+    prevX=e.touches[0].clientX;prevY=e.touches[0].clientY;
+    drawCanvas();
+  }
+}
+function onTouchEnd_browse(){isDown=false}
+
+/* 触摸：裁剪模式 */
+function getCanvasPos(e){
+  const canvas=$('#photoCanvas');
+  const rect=canvas.getBoundingClientRect();
+  const t=e.touches?e.touches[0]:e;
+  return{x:t.clientX-rect.left,y:t.clientY-rect.top};
+}
+
+let cropStart=null,croping=false,cropMoved=false;
+
+function onTouchStart_crop(e){
+  if(e.touches.length===2){
+    // 双指：切到浏览模式缩放
+    e.preventDefault();prevDist=dist(e.touches[0],e.touches[1]);mode='browse_tmp';
+    return;
+  }
+  if(e.touches&&e.touches.length>1)return;
+  e.preventDefault();
+  cropStart=getCanvasPos(e);croping=true;cropMoved=false;
+  cropRect=null;drawCanvas();
+}
+function onTouchMove_crop(e){
+  if(mode==='browse_tmp'){
+    if(e.touches.length===2){
+      e.preventDefault();
+      const canvas=$('#photoCanvas');
+      const d=dist(e.touches[0],e.touches[1]);
+      const m=mid(e.touches[0],e.touches[1]);
+      const rect=canvas.getBoundingClientRect();
+      const cx=m.x-rect.left,cy=m.y-rect.top;
+      const r=d/prevDist;
+      const nz=Math.max(0.5,Math.min(10,zoom*r));
+      panX=cx-(cx-panX)*(nz/zoom);
+      panY=cy-(cy-panY)*(nz/zoom);
+      zoom=nz;prevDist=d;
+      drawCanvas();
+    }
+    return;
+  }
+  if(!croping)return;
+  e.preventDefault();
+  cropMoved=true;
+  const cur=getCanvasPos(e);
+  const canvas=$('#photoCanvas');
+  const ctx=canvas.getContext('2d');
+  const x=Math.min(cropStart.x,cur.x),y=Math.min(cropStart.y,cur.y);
+  const w=Math.abs(cur.x-cropStart.x),h=Math.abs(cur.y-cropStart.y);
+  // 实时画选框
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  const dw=imgW*baseScale*zoom,dh=imgH*baseScale*zoom;
+  ctx.drawImage(imgObj,panX,panY,dw,dh);
+  ctx.fillStyle='rgba(0,0,0,0.4)';ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
+  ctx.drawImage(imgObj,panX,panY,dw,dh);
+  ctx.restore();
+  ctx.strokeStyle='#4fc3f7';ctx.lineWidth=3;ctx.strokeRect(x,y,w,h);
+  // 存图片坐标
+  cropRect={x:(x-panX)/(baseScale*zoom),y:(y-panY)/(baseScale*zoom),w:w/(baseScale*zoom),h:h/(baseScale*zoom)};
+}
+
+function onTouchEnd_crop(e){
+  if(mode==='browse_tmp'){mode='crop';isDown=false;return}
+  croping=false;
+  if(!cropRect||!cropMoved||cropRect.w<5||cropRect.h<5){
+    cropRect=null;drawCanvas();return;
+  }
+  // 锁定，执行OCR
+  $('#cropHint').textContent='✅ 已框选，正在识别...';
+  doCropOCR();
+}
+
+/* 裁剪并OCR */
+async function doCropOCR(){
+  if(!cropRect||!imgObj)return;
+  const c=document.createElement('canvas');
+  c.width=Math.round(cropRect.w);c.height=Math.round(cropRect.h);
+  const ctx=c.getContext('2d');
+  ctx.drawImage(imgObj,cropRect.x,cropRect.y,cropRect.w,cropRect.h,0,0,c.width,c.height);
+  const croppedUrl=c.toDataURL('image/jpeg',0.9);
+  const nums=await doOCR(croppedUrl);
+  renderNums(nums);
+  $('#cropHint').textContent=`✅ 已框选，识别到 ${nums.length} 个数字`;
+}
+
+/* 绑定触摸事件 */
+function bindTouch(){
+  const canvas=$('#photoCanvas');
+  canvas.addEventListener('touchstart',e=>{
+    if(mode==='browse')onTouchStart_browse(e);
+    else onTouchStart_crop(e);
+  },{passive:false});
+  canvas.addEventListener('touchmove',e=>{
+    if(mode==='browse')onTouchMove_browse(e);
+    else onTouchMove_crop(e);
+  },{passive:false});
+  canvas.addEventListener('touchend',e=>{
+    if(mode==='browse')onTouchEnd_browse(e);
+    else onTouchEnd_crop(e);
+  });
+  // 鼠标（PC调试用）
+  canvas.addEventListener('mousedown',e=>{
+    if(mode==='browse'){isDown=true;prevX=e.clientX;prevY=e.clientY}
+    else onTouchStart_crop(e);
+  });
+  canvas.addEventListener('mousemove',e=>{
+    if(mode==='browse'&&isDown){panX+=e.clientX-prevX;panY+=e.clientY-prevY;prevX=e.clientX;prevY=e.clientY;drawCanvas()}
+    else if(mode==='crop')onTouchMove_crop(e);
+  });
+  canvas.addEventListener('mouseup',e=>{
+    if(mode==='browse')isDown=false;
+    else onTouchEnd_crop(e);
+  });
+}
+
+/* 处理照片 */
+async function process(url){
+  showLoad('正在处理照片...');
+  try{
+    const {dataUrl,w,h}=await compress(url);
+    curPhoto=await watermark(dataUrl);
+    curNum='';
+    $('#numInput').value='';$('#numList').innerHTML='';
+    $('#barArea').classList.add('hidden');$('#arow').classList.add('hidden');
+    $('#homeView').classList.add('hidden');$('#workView').classList.remove('hidden');
+    initCanvas(curPhoto,w,h);
+    $('#cropHint').textContent='👆 双指放大缩小，单指移动图片';
+    $('#btnRecrop').classList.add('hidden');
+    const btn=$('#btnStartCrop');
+    btn.classList.remove('disabled');btn.textContent='✂️ 开始框选';
+    hideLoad();
+  }catch(e){hideLoad();console.error(e);toast('处理失败')}
+}
+
+/* 数字列表 */
+function renderNums(nums){
+  const el=$('#numList');el.innerHTML='';
+  if(!nums.length){el.innerHTML='<div style="color:#666;font-size:14px;padding:12px;text-align:center">未识别到数字，请手动输入</div>';return}
+  nums.forEach(n=>{
+    const d=document.createElement('div');d.className='num-item';
+    d.innerHTML=`<span class="nt">${esc(n)}</span><span class="nl">${n.length}位</span><span class="ck">✓</span>`;
+    d.onclick=()=>{el.querySelectorAll('.num-item').forEach(i=>i.classList.remove('sel'));d.classList.add('sel');curNum=n;$('#numInput').value=n;doGen()};
+    el.appendChild(d);
+  });
+  el.children[0].click();
+}
+
+function doGen(){
+  const v=$('#numInput').value.trim();
+  if(!v){toast('请输入数字');return}
+  curNum=v;
+  genBar(v,$('#barSvg'));
+  $('#barArea').classList.remove('hidden');$('#arow').classList.remove('hidden');
+}
+
+function save(){
+  if(!curNum){toast('请先生成条形码');return}
+  const r={number:curNum,photo:curPhoto,time:new Date().toISOString(),ts:Date.now()};
+  const t=db.transaction('records','readwrite');t.objectStore('records').add(r);
+  t.oncomplete=()=>{toast('✅ 已保存');loadRecs()};
+}
+
+function loadRecs(){
+  const el=$('#recList');
+  db.transaction('records','readonly').objectStore('records').getAll().onsuccess=e=>{
+    const rs=e.target.result.sort((a,b)=>b.ts-a.ts);
+    $('#recCount').textContent=`共 ${rs.length} 条`;
+    if(!rs.length){el.innerHTML='<div class="empty"><p>📭 暂无记录</p><p class="sub">拍照后保存即可在此查看</p></div>';return}
+    el.innerHTML=rs.map(r=>`<div class="rc" data-id="${r.id}"><img src="${r.photo}" loading="lazy"><div class="ri"><div class="rn">${esc(r.number)}</div><div class="rt">${fmt(new Date(r.time))}</div></div><svg class="rq" id="rq_${r.id}" xmlns="http://www.w3.org/2000/svg"></svg></div>`).join('');
+    rs.forEach(r=>{const s=$(`#rq_${r.id}`);if(s)try{JsBarcode(s,r.number,{format:'CODE128',width:1,height:25,displayValue:false,margin:2})}catch(e){}});
+    el.querySelectorAll('.rc').forEach(c=>{c.onclick=()=>showDet(+c.dataset.id)});
+  };
+}
+
+function showDet(id){
+  db.transaction('records','readonly').objectStore('records').get(id).onsuccess=e=>{
+    const r=e.target.result;if(!r)return;
+    const img=$('#mImg');
+    img.src=r.photo;img.style.transform='';
+    $('#mNum').textContent=r.number;$('#mTime').textContent=fmt(new Date(r.time));
+    genBar(r.number,$('#mBar'));
+    $('#mCopy').onclick=()=>{copy(r.number);toast('✅ 已复制')};
+    $('#mUrl').onclick=()=>window.open(`https://www.ecjson.com/barcode/?text=${encodeURIComponent(r.number)}`,'_blank');
+    $('#mDel').onclick=()=>{if(confirm('确定删除？')){const t=db.transaction('records','readwrite');t.objectStore('records').delete(id);t.oncomplete=()=>{toast('已删除');$('#modal').classList.add('hidden');loadRecs()}}};
+    $('#modal').classList.remove('hidden');
+    // 绑定图片缩放
+    setupImgZoom(img);
+  };
+}
+
+/* 详情图片缩放 */
+function setupImgZoom(img){
+  let z=1,px=0,py=0,pd=0,down=false,lp={x:0,y:0};
+  const box=img.parentElement;
+  function d2(a,b){return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)}
+  function m2(a,b){return{x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2}}
+  box.ontouchstart=e=>{
+    if(e.touches.length===2){e.preventDefault();pd=d2(e.touches[0],e.touches[1])}
+    else if(e.touches.length===1){down=true;lp={x:e.touches[0].clientX,y:e.touches[0].clientY}}
+  };
+  box.ontouchmove=e=>{
+    if(e.touches.length===2){
+      e.preventDefault();const d=d2(e.touches[0],e.touches[1]);
+      z=Math.max(1,Math.min(8,z*(d/pd)));pd=d;
+      img.style.transform=`translate(${px}px,${py}px) scale(${z})`;
+    }else if(e.touches.length===1&&down){
+      e.preventDefault();px+=e.touches[0].clientX-lp.x;py+=e.touches[0].clientY-lp.y;
+      lp={x:e.touches[0].clientX,y:e.touches[0].clientY};
+      img.style.transform=`translate(${px}px,${py}px) scale(${z})`;
+    }
+  };
+  box.ontouchend=e=>{down=false};
+  // 双击重置
+  let lastTap=0;
+  box.onclick=e=>{
+    const now=Date.now();
+    if(now-lastTap<300){z=1;px=0;py=0;img.style.transform=''}
+    lastTap=now;
+  };
+}
+
+/* 工具 */
+function showLoad(t){$('#loadText').textContent=t||'处理中...';$('#loading').classList.remove('hidden')}
+function setLoad(t){$('#loadText').textContent=t}
+function hideLoad(){$('#loading').classList.add('hidden')}
+let tt;function toast(m){const el=$('#toast');el.textContent=m;el.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('show'),2000)}
+function copy(t){navigator.clipboard?.writeText(t)}
+function esc(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML}
+
+/* 事件 */
+function bind(){
+  document.querySelectorAll('.tab-btn').forEach(btn=>{btn.onclick=()=>{
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');
+    const t=btn.dataset.tab;document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+    $(`#page${t==='scan'?'Scan':'Records'}`).classList.add('active');
+    $('#pageTitle').textContent=t==='scan'?'📷 扫码识别':'📋 历史记录';
+    if(t==='records')loadRecs();
+  }});
+  $('#btnCamera').onclick=()=>$('#cameraInput').click();
+  $('#btnGallery').onclick=()=>$('#fileInput').click();
+  const rd=f=>{const r=new FileReader();r.onload=()=>process(r.result);r.readAsDataURL(f)};
+  $('#cameraInput').onchange=e=>{if(e.target.files[0])rd(e.target.files[0]);e.target.value=''};
+  $('#fileInput').onchange=e=>{if(e.target.files[0])rd(e.target.files[0]);e.target.value=''};
+  $('#btnBack').onclick=()=>{$('#workView').classList.add('hidden');$('#homeView').classList.remove('hidden')};
+
+  // 开始框选
+  $('#btnStartCrop').onclick=function(){
+    if(this.classList.contains('disabled'))return;
+    mode='crop';cropRect=null;
+    drawCanvas();
+    this.textContent='框选中...';this.classList.add('disabled');
+    $('#btnRecrop').classList.add('hidden');
+    $('#cropHint').textContent='👆 单指拖动框选数字区域，双指可缩放';
+    $('#numList').innerHTML='';
+    $('#barArea').classList.add('hidden');$('#arow').classList.add('hidden');
+  };
+
+  // 重新框选
+  $('#btnRecrop').onclick=function(){
+    mode='browse';cropRect=null;drawCanvas();
+    this.classList.add('hidden');
+    const btn=$('#btnStartCrop');
+    btn.classList.remove('disabled');btn.textContent='✂️ 开始框选';
+    $('#cropHint').textContent='👆 双指放大缩小，单指移动图片';
+    $('#numList').innerHTML='';
+    $('#barArea').classList.add('hidden');$('#arow').classList.add('hidden');
+  };
+
+  $('#btnGen').onclick=doGen;
+  $('#numInput').onkeydown=e=>{if(e.key==='Enter')doGen()};
+  $('#btnUrl').onclick=()=>{if(curNum)window.open(`https://www.ecjson.com/barcode/?text=${encodeURIComponent(curNum)}`,'_blank')};
+  $('#btnSave').onclick=save;
+  $('#mClose').onclick=()=>$('#modal').classList.add('hidden');
+  $('#modal').onclick=e=>{if(e.target===$('#modal'))$('#modal').classList.add('hidden')};
+  $('#btnClear').onclick=()=>{if(!confirm('确定清空？'))return;const t=db.transaction('records','readwrite');t.objectStore('records').clear();t.oncomplete=()=>{toast('已清空');loadRecs()}};
+
+  bindTouch();
+}
+
+async function init(){await initDB();bind()}
+init();
+})();
+</script>
+</body>
+</html>
